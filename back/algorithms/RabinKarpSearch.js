@@ -2,23 +2,34 @@ import SearchStrategy from "./SearchStrategy";
 
 export default class RabinKarpSearch extends SearchStrategy {
   search(text, pattern) {
-    const prime = 101, base = 256;
-    let m = pattern.length, n = text.length;
+    const prime = 101;
+    const base = 256;
 
-    let pHash = 0, tHash = 0, h = 1;
+    const pre = this._ensureInputs(text, pattern);
+    if (pre.skip) return pre.result;
+
+    const start = pre.start;
+
+    const m = pattern.length;
+    const n = text.length;
+
+    let pHash = 0;
+    let tHash = 0;
+    let h = 1;
+
     let comparisons = 0;
     const matches = [];
 
+    // h = base^(m-1) % prime
     for (let i = 0; i < m - 1; i++) {
       h = (h * base) % prime;
     }
 
+    // cálculo inicial dos hashes
     for (let i = 0; i < m; i++) {
       pHash = (base * pHash + pattern.charCodeAt(i)) % prime;
       tHash = (base * tHash + text.charCodeAt(i)) % prime;
     }
-
-    const start = performance.now();
 
     for (let i = 0; i <= n - m; i++) {
       if (pHash === tHash) {
@@ -32,9 +43,12 @@ export default class RabinKarpSearch extends SearchStrategy {
           }
         }
 
-        if (match) matches.push(i);
+        if (match) {
+          matches.push(i);
+        }
       }
 
+      // Rolling hash
       if (i < n - m) {
         tHash =
           (base * (tHash - text.charCodeAt(i) * h) +
@@ -45,10 +59,6 @@ export default class RabinKarpSearch extends SearchStrategy {
       }
     }
 
-    return {
-      matches,
-      comparisons,
-      time: performance.now() - start
-    };
+    return this._createResult(matches, comparisons, start);
   }
 }
