@@ -1,44 +1,46 @@
-import SearchStrategy from "./SearchStrategy";
+import SearchStrategy from "./SearchStrategy.js";
 
 export default class NaiveSearch extends SearchStrategy {
+  get name() { return "Naive"; }
+  get complexity() { return "O(n × m)"; }
+  get bestCase() { return "O(n)"; }
+  get averageCase() { return "O(n × m)"; }
+
   search(text, pattern) {
+    const n = text.length;
+    const m = pattern.length;
     let comparisons = 0;
     const matches = [];
 
     const start = performance.now();
 
-    for (let i = 0; i <= text.length - pattern.length; i++) {
+    for (let i = 0; i <= n - m; i++) {
       let j = 0;
-
-      while (j < pattern.length) {
+      while (j < m) {
         comparisons++;
         if (text[i + j] !== pattern[j]) break;
         j++;
       }
-
-      if (j === pattern.length) matches.push(i);
+      if (j === m) matches.push(i);
     }
 
-    return {
+    return this._buildResult(text, pattern, {
       matches,
       comparisons,
       time: performance.now() - start,
-    };
+    });
   }
 
   *searchStepByStep(text, pattern) {
-    for (let i = 0; i <= text.length - pattern.length; i++) {
+    const n = text.length;
+    const m = pattern.length;
+
+    for (let i = 0; i <= n - m; i++) {
       let j = 0;
-
-      while (j < pattern.length) {
-        yield {
-          i,
-          j,
-          textChar: text[i + j],
-          patternChar: pattern[j],
-        };
-
-        if (text[i + j] !== pattern[j]) break;
+      while (j < m) {
+        const match = text[i + j] === pattern[j];
+        yield { i, j, textChar: text[i + j], patternChar: pattern[j], match, windowStart: i };
+        if (!match) break;
         j++;
       }
     }

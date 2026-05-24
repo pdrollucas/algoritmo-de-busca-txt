@@ -1,54 +1,90 @@
-import SearchStrategy from "./SearchStrategy";
+import SearchStrategy from "./SearchStrategy.js";
+
+const BASE = 256;
+const PRIME = 101;
 
 export default class RabinKarpSearch extends SearchStrategy {
-  search(text, pattern) {
-    const prime = 101, base = 256;
-    let m = pattern.length, n = text.length;
+  get name() { return "Rabin-Karp"; }
+  get complexity() { return "O(n × m)"; }
+  get bestCase() { return "O(n + m)"; }
+  get averageCase() { return "O(n + m)"; }
 
-    let pHash = 0, tHash = 0, h = 1;
+  search(text, pattern) {
+    const n = text.length;
+    const m = pattern.length;
     let comparisons = 0;
     const matches = [];
 
-    for (let i = 0; i < m - 1; i++) {
-      h = (h * base) % prime;
-    }
+    // Pré-calcula h = BASE^(m-1) % PRIME
+    let h = 1;
+    for (let i = 0; i < m - 1; i++) h = (h * BASE) % PRIME;
 
+    // Hashes iniciais do padrão e da janela
+    let pHash = 0;
+    let tHash = 0;
     for (let i = 0; i < m; i++) {
-      pHash = (base * pHash + pattern.charCodeAt(i)) % prime;
-      tHash = (base * tHash + text.charCodeAt(i)) % prime;
+      pHash = (BASE * pHash + pattern.charCodeAt(i)) % PRIME;
+      tHash = (BASE * tHash + text.charCodeAt(i)) % PRIME;
     }
 
     const start = performance.now();
 
     for (let i = 0; i <= n - m; i++) {
       if (pHash === tHash) {
-        let match = true;
-
-        for (let j = 0; j < m; j++) {
+        // Hash match: verificação caractere a caractere (evita falsos positivos)
+        let j = 0;
+        while (j < m) {
           comparisons++;
-          if (text[i + j] !== pattern[j]) {
-            match = false;
-            break;
-          }
+          if (text[i + j] !== pattern[j]) break;
+          j++;
         }
-
-        if (match) matches.push(i);
+        if (j === m) matches.push(i);
       }
 
+      // Desliza a janela (rolling hash)
       if (i < n - m) {
-        tHash =
-          (base * (tHash - text.charCodeAt(i) * h) +
-            text.charCodeAt(i + m)) %
-          prime;
-
-        if (tHash < 0) tHash += prime;
+        tHash = (BASE * (tHash - text.charCodeAt(i) * h) + text.charCodeAt(i + m)) % PRIME;
+        if (tHash < 0) tHash += PRIME;
       }
     }
 
-    return {
+    return this._buildResult(text, pattern, {
       matches,
       comparisons,
-      time: performance.now() - start
-    };
+      time: performance.now() - start,
+      extra: { base: BASE, prime: PRIME },
+    });
+  }
+
+  *searchStepByStep(text, pattern) {
+    const n = text.length;
+    const m = pattern.length;
+
+    let h = 1;
+    for (let i = 0; i < m - 1; i++) h = (h * BASE) % PRIME;
+
+    let pHash = 0;
+    let tHash = 0;
+    for (let i = 0; i < m; i++) {
+      pHash = (BASE * pHash + pattern.charCodeAt(i)) % PRIME;
+      tHash = (BASE * tHash + text.charCodeAt(i)) % PRIME;
+    }
+
+    for (let i = 0; i <= n - m; i++) {
+      if (pHash === tHash) {
+        for (let j = 0; j < m; j++) {
+          const match = text[i + j] === pattern[j];
+          yield { i: i + j, j, textChar: text[i + j], patternChar: pattern[j], match, windowStart: i, hashMatch: true };
+          if (!match) break;
+        }
+      } else {
+        yield { i, j: 0, textChar: text[i], patternChar: pattern[0], match: false, windowStart: i, hashMatch: false };
+      }
+
+      if (i < n - m) {
+        tHash = (BASE * (tHash - text.charCodeAt(i) * h) + text.charCodeAt(i + m)) % PRIME;
+        if (tHash < 0) tHash += PRIME;
+      }
+    }
   }
 }
